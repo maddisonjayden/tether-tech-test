@@ -1,0 +1,44 @@
+import { z } from 'zod';
+
+export const seedPhraseSchema = z.object({
+  phrase: z
+    .string()
+    .trim()
+    .refine(value => {
+      const words = value.split(/\s+/).filter(Boolean);
+      return words.length === 12 || words.length === 24;
+    }, 'Seed phrase must be 12 or 24 words'),
+});
+
+export const walletNameSchema = z.object({
+  name: z.string().trim().min(1, 'Wallet name is required').max(32),
+});
+
+export const sendFormSchema = z.object({
+  to: z.string().trim().regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid Ethereum address'),
+  amount: z
+    .string()
+    .trim()
+    .refine(value => Number(value) > 0, 'Amount must be greater than 0'),
+});
+
+export const indexerTransferSchema = z.object({
+  hash: z.string(),
+  from: z.string(),
+  to: z.string(),
+  amount: z.string(),
+  token: z.string().optional(),
+  timestamp: z.number().optional(),
+  blockNumber: z.number().optional(),
+  direction: z.enum(['in', 'out']).optional(),
+});
+
+export const indexerTransfersResponseSchema = z.object({
+  transfers: z.array(indexerTransferSchema).optional(),
+  tokenTransfers: z.array(indexerTransferSchema).optional(),
+});
+
+export type SeedPhraseForm = z.infer<typeof seedPhraseSchema>;
+export type WalletNameForm = z.infer<typeof walletNameSchema>;
+export type SendForm = z.infer<typeof sendFormSchema>;
+export type IndexerTransfer = z.infer<typeof indexerTransferSchema>;
