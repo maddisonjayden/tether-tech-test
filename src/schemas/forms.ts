@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+/** Matches @tetherto/wdk-react-native-secure-storage identifier rules */
+export const walletIdentifierPattern =
+  /^[a-zA-Z0-9._+-]+(@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})?$/;
+
 export const seedPhraseSchema = z.object({
   phrase: z
     .string()
@@ -11,7 +15,15 @@ export const seedPhraseSchema = z.object({
 });
 
 export const walletNameSchema = z.object({
-  name: z.string().trim().min(1, 'Wallet name is required').max(32),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Wallet name is required')
+    .max(32)
+    .regex(
+      walletIdentifierPattern,
+      'Use letters, numbers, dots, dashes, underscores, or plus signs only (no spaces)',
+    ),
 });
 
 export const sendFormSchema = z.object({

@@ -13,7 +13,7 @@ type Props = {
 
 export function ImportWalletScreen({ onDone, onBack }: Props) {
   const { restoreWallet } = useWalletManager();
-  const [name, setName] = React.useState('Imported Wallet');
+  const [name, setName] = React.useState('Imported-Wallet');
   const [phrase, setPhrase] = React.useState('');
   const [loading, setLoading] = React.useState(false);
 

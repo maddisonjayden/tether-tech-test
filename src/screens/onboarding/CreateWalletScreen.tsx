@@ -13,7 +13,7 @@ type Props = {
 
 export function CreateWalletScreen({ onDone, onBack }: Props) {
   const { restoreWallet, generateMnemonic } = useWalletManager();
-  const [name, setName] = React.useState('My Wallet');
+  const [name, setName] = React.useState('My-Wallet');
   const [mnemonic, setMnemonic] = React.useState<string | null>(null);
   const [confirmed, setConfirmed] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
@@ -56,18 +56,22 @@ export function CreateWalletScreen({ onDone, onBack }: Props) {
           variant={confirmed ? 'secondary' : 'primary'}
           onPress={() => setConfirmed(true)}
         />
+        <Text style={styles.label}>Wallet name</Text>
+        <TextInput
+          style={styles.input}
+          value={name}
+          onChangeText={setName}
+          placeholder="My-Wallet"
+          placeholderTextColor="#6b7280"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
         <AppButton
           title="Create wallet"
           disabled={!confirmed || loading}
           onPress={handleCreate}
         />
         <AppButton title="Back" variant="secondary" onPress={onBack} />
-        <TextInput
-          style={styles.hiddenInput}
-          value={name}
-          onChangeText={setName}
-          accessibilityLabel="Wallet name"
-        />
       </ScreenContainer>
     </SecureScreen>
   );
@@ -91,7 +95,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
   },
-  hiddenInput: {
-    display: 'none',
+  label: {
+    color: '#d1d5db',
+    marginBottom: 8,
+  },
+  input: {
+    backgroundColor: '#111827',
+    borderRadius: 12,
+    color: '#fff',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#374151',
   },
 });
