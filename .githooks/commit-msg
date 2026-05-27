@@ -1,0 +1,7 @@
+#!/bin/sh
+# Strip Cursor attribution if the IDE injects it anyway.
+msg="$1"
+[ -f "$msg" ] || exit 0
+tmp="${msg}.$$"
+grep -v 'cursoragent@cursor.com' "$msg" | grep -v '^Made-with: Cursor' | grep -v '^Co-authored-by: Cursor' > "$tmp"
+mv "$tmp" "$msg"
