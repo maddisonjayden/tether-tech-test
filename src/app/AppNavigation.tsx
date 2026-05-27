@@ -77,6 +77,9 @@ function AppStateLockWatcher({ children }: { children: React.ReactNode }) {
 
 function RootNavigator() {
   const { state } = useWdkApp();
+  const { wallets } = useWalletManager();
+  const existingWallet = wallets.find(wallet => wallet.exists);
+
   const onboardingStack = (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="OnboardingWelcome">
@@ -100,26 +103,26 @@ function RootNavigator() {
     </Stack.Navigator>
   );
 
+  const unlockStack = (walletId: string) => (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Unlock">{() => <UnlockScreen walletId={walletId} />}</Stack.Screen>
+    </Stack.Navigator>
+  );
+
   if (state.status === 'INITIALIZING') {
     return null;
   }
 
-  if (state.status === 'NO_WALLET') {
-    return onboardingStack;
+  if (state.status === 'LOCKED') {
+    return unlockStack(state.walletId);
   }
 
-  if (state.status === 'LOCKED') {
-    return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Unlock">
-          {() => <UnlockScreen walletId={state.walletId} />}
-        </Stack.Screen>
-      </Stack.Navigator>
-    );
+  if (state.status === 'NO_WALLET') {
+    return existingWallet ? unlockStack(existingWallet.identifier) : onboardingStack;
   }
 
   if (state.status === 'ERROR') {
-    return onboardingStack;
+    return existingWallet ? unlockStack(existingWallet.identifier) : onboardingStack;
   }
 
   return (
