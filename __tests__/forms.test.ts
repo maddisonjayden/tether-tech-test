@@ -64,7 +64,26 @@ describe('sendFormSchema', () => {
 });
 
 describe('indexerTransferSchema', () => {
-  it('accepts the minimum required transfer shape', () => {
+  it('accepts the WDK indexer transfer shape with transactionHash', () => {
+    const result = indexerTransferSchema.safeParse({
+      transactionHash: '0xabc',
+      from: '0xaaa',
+      to: '0xbbb',
+      amount: '10.013067',
+      token: 'usdt',
+      blockchain: 'ethereum',
+      blockNumber: 25195676,
+      timestamp: 1779993347000,
+      transferIndex: 2,
+      transactionIndex: 16,
+      logIndex: 238,
+      label: 'transaction',
+      metadata: null,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('also accepts the legacy hash field for backwards compatibility', () => {
     const result = indexerTransferSchema.safeParse({
       hash: '0xabc',
       from: '0xaaa',
@@ -76,7 +95,7 @@ describe('indexerTransferSchema', () => {
 
   it('rejects unknown direction values', () => {
     const result = indexerTransferSchema.safeParse({
-      hash: '0xabc',
+      transactionHash: '0xabc',
       from: '0xaaa',
       to: '0xbbb',
       amount: '1',

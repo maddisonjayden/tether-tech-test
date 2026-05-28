@@ -35,13 +35,20 @@ export const sendFormSchema = z.object({
 });
 
 export const indexerTransferSchema = z.object({
-  hash: z.string(),
+  transactionHash: z.string().optional(),
+  hash: z.string().optional(),
   from: z.string(),
   to: z.string(),
   amount: z.string(),
   token: z.string().optional(),
   timestamp: z.number().optional(),
   blockNumber: z.number().optional(),
+  blockchain: z.string().optional(),
+  transferIndex: z.number().optional(),
+  transactionIndex: z.number().optional(),
+  logIndex: z.number().optional(),
+  label: z.string().optional(),
+  metadata: z.unknown().optional(),
   direction: z.enum(['in', 'out']).optional(),
 });
 
@@ -53,4 +60,14 @@ export const indexerTransfersResponseSchema = z.object({
 export type SeedPhraseForm = z.infer<typeof seedPhraseSchema>;
 export type WalletNameForm = z.infer<typeof walletNameSchema>;
 export type SendForm = z.infer<typeof sendFormSchema>;
-export type IndexerTransfer = z.infer<typeof indexerTransferSchema>;
+
+export type IndexerTransfer = {
+  hash: string;
+  from: string;
+  to: string;
+  amount: string;
+  token?: string;
+  timestamp?: number;
+  blockNumber?: number;
+  direction?: 'in' | 'out';
+};

@@ -1,23 +1,45 @@
 import Config from 'react-native-config';
 
-function parseRpcUrls(value: string | undefined): string[] {
-  if (!value) {
-    return [
-      'https://ethereum-sepolia-rpc.publicnode.com',
-      'https://sepolia.gateway.tenderly.co',
-      'https://eth-sepolia.public.blastapi.io',
-      'https://rpc.sepolia.ethpandaops.io',
-    ];
+function requireEnv(name: string): string {
+  const value = Config[name];
+  if (value === undefined || value === null || value === '') {
+    throw new Error(
+      `Missing required environment variable: ${name}. ` +
+        `Copy .env.example to .env and fill in the values, then rebuild the app.`,
+    );
   }
-  return value.split(',').map(url => url.trim()).filter(Boolean);
+  return value;
+}
+
+function requireEnvNumber(name: string): number {
+  const raw = requireEnv(name);
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) {
+    throw new Error(
+      `Environment variable ${name} must be a number, got "${raw}".`,
+    );
+  }
+  return parsed;
+}
+
+function parseRpcUrls(name: string): string[] {
+  const raw = requireEnv(name);
+  const urls = raw
+    .split(',')
+    .map(url => url.trim())
+    .filter(Boolean);
+  if (urls.length === 0) {
+    throw new Error(`Environment variable ${name} must contain at least one URL.`);
+  }
+  return urls;
 }
 
 export const appConfig = {
-  chainId: Number(Config.CHAIN_ID ?? 11155111),
-  explorerUrl: Config.EXPLORER_URL ?? 'https://sepolia.etherscan.io',
-  indexerBaseUrl: Config.WDK_INDEXER_BASE_URL ?? 'https://wdk-api.tether.io',
-  indexerApiKey: Config.WDK_INDEXER_API_KEY ?? '',
-  rpcUrls: parseRpcUrls(Config.RPC_URLS),
+  chainId: requireEnvNumber('CHAIN_ID'),
+  explorerUrl: requireEnv('EXPLORER_URL'),
+  indexerBaseUrl: requireEnv('WDK_INDEXER_BASE_URL'),
+  indexerApiKey: requireEnv('WDK_INDEXER_API_KEY'),
+  rpcUrls: parseRpcUrls('RPC_URLS'),
   networkKey: 'ethereum' as const,
   accountIndex: 0,
 };

@@ -10,15 +10,34 @@ type FetchTransfersParams = {
   blockchain?: string;
 };
 
-function normalizeTransfer(
-  transfer: IndexerTransfer,
-  walletAddress: string,
-): IndexerTransfer {
-  const direction =
-    transfer.direction ??
-    (transfer.to.toLowerCase() === walletAddress.toLowerCase() ? 'in' : 'out');
+type RawTransfer = {
+  transactionHash?: string;
+  hash?: string;
+  from: string;
+  to: string;
+  amount: string;
+  token?: string;
+  timestamp?: number;
+  blockNumber?: number;
+  direction?: 'in' | 'out';
+};
 
-  return { ...transfer, direction };
+function normalizeTransfer(raw: RawTransfer, walletAddress: string): IndexerTransfer {
+  const hash = raw.transactionHash ?? raw.hash ?? '';
+  const direction =
+    raw.direction ??
+    (raw.to.toLowerCase() === walletAddress.toLowerCase() ? 'in' : 'out');
+
+  return {
+    hash,
+    from: raw.from,
+    to: raw.to,
+    amount: raw.amount,
+    token: raw.token,
+    timestamp: raw.timestamp,
+    blockNumber: raw.blockNumber,
+    direction,
+  };
 }
 
 export async function fetchTokenTransfers({
@@ -26,10 +45,6 @@ export async function fetchTokenTransfers({
   token = 'usdt',
   blockchain = 'ethereum',
 }: FetchTransfersParams): Promise<IndexerTransfer[]> {
-  if (!appConfig.indexerApiKey) {
-    return [];
-  }
-
   const url = `${appConfig.indexerBaseUrl}/api/v1/${blockchain}/${token}/${address}/token-transfers`;
   const response = await fetch(url, {
     headers: {
@@ -45,7 +60,9 @@ export async function fetchTokenTransfers({
   const parsed = indexerTransfersResponseSchema.parse(json);
   const transfers = parsed.transfers ?? parsed.tokenTransfers ?? [];
 
-  return transfers.map(item => normalizeTransfer(item, address));
+  const normalized = transfers.map(item => normalizeTransfer(item, address));
+  normalized.sort((a, b) => (b.blockNumber ?? 0) - (a.blockNumber ?? 0));
+  return normalized;
 }
 
 export async function fetchEthTransfers(address: string): Promise<IndexerTransfer[]> {

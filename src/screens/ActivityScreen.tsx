@@ -10,7 +10,7 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { appConfig } from '@/config/env';
 import { useTransactions } from '@/queries/useTransactions';
 import type { IndexerTransfer } from '@/schemas/forms';
-import { buildExplorerTxUrl, formatTokenAmount, shortenAddress } from '@/services/format';
+import { buildExplorerTxUrl, shortenAddress } from '@/services/format';
 import { usePendingTxStore, type PendingTransaction } from '@/store/pendingTxStore';
 import { makeStyles } from '@/theme/makeStyles';
 import { useThemeTokens } from '@/theme/useAppTheme';
@@ -38,12 +38,11 @@ type ActivityItem = IndexedItem | PendingItem;
 
 function toTransaction(transfer: IndexerTransfer, index: number): Transaction {
   const tokenSymbol = transfer.token?.toUpperCase() ?? 'USDT';
-  const amount = formatTokenAmount(transfer.amount, 6);
   const incoming = transfer.direction === 'in';
   return {
     id: `${transfer.hash}-${index}`,
     token: tokenSymbol,
-    amount: `${amount} ${tokenSymbol}`,
+    amount: `${transfer.amount} ${tokenSymbol}`,
     fiatAmount: '',
     fiatCurrency: '',
     network: 'Sepolia',
@@ -62,6 +61,14 @@ export function ActivityScreen() {
   const removePendingTx = usePendingTxStore(state => state.removePendingTx);
   const query = useTransactions(address);
 
+  const walletPendingTxs = React.useMemo(() => {
+    if (!address) {
+      return [];
+    }
+    const lowered = address.toLowerCase();
+    return pendingTxs.filter(tx => tx.from.toLowerCase() === lowered);
+  }, [pendingTxs, address]);
+
   const indexedHashSet = React.useMemo(() => {
     const set = new Set<string>();
     query.data?.pages.forEach(page =>
@@ -71,15 +78,15 @@ export function ActivityScreen() {
   }, [query.data?.pages]);
 
   React.useEffect(() => {
-    pendingTxs.forEach(tx => {
+    walletPendingTxs.forEach(tx => {
       if (indexedHashSet.has(tx.hash.toLowerCase())) {
         removePendingTx(tx.hash);
       }
     });
-  }, [pendingTxs, indexedHashSet, removePendingTx]);
+  }, [walletPendingTxs, indexedHashSet, removePendingTx]);
 
   const items = React.useMemo<ActivityItem[]>(() => {
-    const pendingItems: PendingItem[] = pendingTxs
+    const pendingItems: PendingItem[] = walletPendingTxs
       .filter(tx => !indexedHashSet.has(tx.hash.toLowerCase()))
       .map(tx => ({
         kind: 'pending',
@@ -104,7 +111,7 @@ export function ActivityScreen() {
       ) ?? [];
 
     return [...pendingItems, ...indexedItems];
-  }, [pendingTxs, query.data?.pages, indexedHashSet]);
+  }, [walletPendingTxs, query.data?.pages, indexedHashSet]);
 
   const pendingVisuals = (status: PendingTransaction['status']) => {
     if (status === 'confirmed') {
