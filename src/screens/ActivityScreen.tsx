@@ -3,14 +3,15 @@ import { Linking, Pressable, RefreshControl, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useAccount } from '@tetherto/wdk-react-native-core';
 import { TransactionItem, type Transaction } from '@tetherto/wdk-uikit-react-native';
-import { Clock } from 'lucide-react-native';
+import { Check, Clock, X } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { appConfig } from '@/config/env';
 import { useTransactions } from '@/queries/useTransactions';
 import type { IndexerTransfer } from '@/schemas/forms';
 import { buildExplorerTxUrl, formatTokenAmount, shortenAddress } from '@/services/format';
-import { usePendingTxStore } from '@/store/pendingTxStore';
+import { usePendingTxStore, type PendingTransaction } from '@/store/pendingTxStore';
 import { makeStyles } from '@/theme/makeStyles';
 import { useThemeTokens } from '@/theme/useAppTheme';
 
@@ -29,7 +30,7 @@ type PendingItem = {
   to: string;
   amount: string;
   symbol: string;
-  status: 'pending' | 'confirmed' | 'failed';
+  status: PendingTransaction['status'];
   createdAt: number;
 };
 
@@ -58,19 +59,38 @@ export function ActivityScreen() {
     accountIndex: appConfig.accountIndex,
   });
   const pendingTxs = usePendingTxStore(state => state.pendingTxs);
+  const removePendingTx = usePendingTxStore(state => state.removePendingTx);
   const query = useTransactions(address);
 
+  const indexedHashSet = React.useMemo(() => {
+    const set = new Set<string>();
+    query.data?.pages.forEach(page =>
+      page.forEach(tx => set.add(tx.hash.toLowerCase())),
+    );
+    return set;
+  }, [query.data?.pages]);
+
+  React.useEffect(() => {
+    pendingTxs.forEach(tx => {
+      if (indexedHashSet.has(tx.hash.toLowerCase())) {
+        removePendingTx(tx.hash);
+      }
+    });
+  }, [pendingTxs, indexedHashSet, removePendingTx]);
+
   const items = React.useMemo<ActivityItem[]>(() => {
-    const pendingItems: PendingItem[] = pendingTxs.map(tx => ({
-      kind: 'pending',
-      id: `pending-${tx.hash}`,
-      hash: tx.hash,
-      to: tx.to,
-      amount: tx.amount,
-      symbol: tx.symbol,
-      status: tx.status,
-      createdAt: tx.createdAt,
-    }));
+    const pendingItems: PendingItem[] = pendingTxs
+      .filter(tx => !indexedHashSet.has(tx.hash.toLowerCase()))
+      .map(tx => ({
+        kind: 'pending',
+        id: `pending-${tx.hash}`,
+        hash: tx.hash,
+        to: tx.to,
+        amount: tx.amount,
+        symbol: tx.symbol,
+        status: tx.status,
+        createdAt: tx.createdAt,
+      }));
 
     const indexedItems: IndexedItem[] =
       query.data?.pages.flatMap((page, pageIndex) =>
@@ -84,7 +104,17 @@ export function ActivityScreen() {
       ) ?? [];
 
     return [...pendingItems, ...indexedItems];
-  }, [pendingTxs, query.data?.pages]);
+  }, [pendingTxs, query.data?.pages, indexedHashSet]);
+
+  const pendingVisuals = (status: PendingTransaction['status']) => {
+    if (status === 'confirmed') {
+      return { color: theme.colors.success, Icon: Check as LucideIcon, label: 'CONFIRMED' };
+    }
+    if (status === 'failed') {
+      return { color: theme.colors.error, Icon: X as LucideIcon, label: 'FAILED' };
+    }
+    return { color: theme.colors.warning, Icon: Clock as LucideIcon, label: 'PENDING' };
+  };
 
   return (
     <ScreenContainer title="Activity">
@@ -107,15 +137,20 @@ export function ActivityScreen() {
         }
         renderItem={({ item }) => {
           if (item.kind === 'pending') {
+            const { color, Icon, label } = pendingVisuals(item.status);
             return (
               <Pressable
                 onPress={() =>
                   Linking.openURL(buildExplorerTxUrl(appConfig.explorerUrl, item.hash))
                 }
-                style={({ pressed }) => [styles.pendingTile, pressed && styles.pressed]}>
+                style={({ pressed }) => [
+                  styles.pendingTile,
+                  { borderColor: color },
+                  pressed && styles.pressed,
+                ]}>
                 <View style={styles.pendingHeader}>
-                  <Clock size={14} color={theme.colors.warning} />
-                  <Text style={styles.pendingStatus}>{item.status}</Text>
+                  <Icon size={14} color={color} />
+                  <Text style={[styles.pendingStatus, { color }]}>{label}</Text>
                 </View>
                 <Text style={styles.pendingAmount}>
                   -{item.amount} {item.symbol}
@@ -156,7 +191,6 @@ const useStyles = makeStyles(theme => ({
     padding: theme.spacing.md,
     marginBottom: theme.spacing.sm,
     borderWidth: 1,
-    borderColor: theme.colors.warning,
   },
   pressed: { opacity: 0.85 },
   pendingHeader: {
@@ -166,7 +200,6 @@ const useStyles = makeStyles(theme => ({
     marginBottom: theme.spacing.xs,
   },
   pendingStatus: {
-    color: theme.colors.warning,
     fontSize: theme.typography.fontSize.xs,
     fontWeight: theme.typography.fontWeight.semiBold,
     textTransform: 'uppercase',

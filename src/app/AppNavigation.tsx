@@ -18,6 +18,7 @@ import { WalletManagementScreen } from '@/screens/WalletManagementScreen';
 import { CreateWalletScreen } from '@/screens/onboarding/CreateWalletScreen';
 import { ImportWalletScreen } from '@/screens/onboarding/ImportWalletScreen';
 import { WelcomeScreen } from '@/screens/onboarding/WelcomeScreen';
+import { PendingTxWatcher } from '@/queries/usePendingTxWatcher';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useThemeTokens } from '@/theme/useAppTheme';
 
@@ -152,6 +153,7 @@ function RootNavigator() {
 
   return (
     <AppStateLockWatcher>
+      <PendingTxWatcher />
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen name="Receive" component={ReceiveScreen} />
