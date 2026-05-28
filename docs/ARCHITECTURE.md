@@ -27,8 +27,10 @@ flowchart TD
 
 - `src/app/AppProviders.tsx` — `WdkAppProvider`, theme, error boundary
 - `src/app/AppNavigation.tsx` — routes from `useWdkApp` state
+- `src/config/env.ts` — strict env loader (throws on missing vars, no in-code fallbacks)
 - `src/wdk/config.ts` — Sepolia network + failover RPC URLs
 - `src/indexer/client.ts` — typed Indexer client with Zod parsing
+- `.env.example` — committed template of required env vars
 - `.wdk/wdk-worklet.bundle.js` — generated Bare worklet bundle
 
 ## Navigation flow

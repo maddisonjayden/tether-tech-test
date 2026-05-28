@@ -26,6 +26,12 @@
 | Screenshot of seed | FLAG_SECURE on seed screens |
 | Malicious RPC | Failover RPC list in WDK config |
 
+## Configuration
+
+- All runtime config (chain id, indexer URL + key, RPC list) is loaded from `.env` via `react-native-config`.
+- `src/config/env.ts` throws on missing required vars rather than falling back to in-code defaults, so misconfiguration fails loudly at startup.
+- `.env` is gitignored; `.env.example` documents the required keys for onboarding.
+
 ## Known limitations
 
 - Testnet-only configuration (Sepolia)
