@@ -32,10 +32,8 @@ export function WalletManagementScreen({ navigation }: Props) {
   };
 
   const handleSwitch = (walletId: string) => {
-    setActiveWalletId(walletId);
     lock();
-    Alert.alert('Wallet switched', 'Unlock again to use this wallet.');
-    navigation.goBack();
+    setActiveWalletId(walletId);
   };
 
   return (
