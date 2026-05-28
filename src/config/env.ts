@@ -2,7 +2,12 @@ import Config from 'react-native-config';
 
 function parseRpcUrls(value: string | undefined): string[] {
   if (!value) {
-    return ['https://rpc.sepolia.org', 'https://ethereum-sepolia-rpc.publicnode.com'];
+    return [
+      'https://ethereum-sepolia-rpc.publicnode.com',
+      'https://sepolia.gateway.tenderly.co',
+      'https://eth-sepolia.public.blastapi.io',
+      'https://rpc.sepolia.ethpandaops.io',
+    ];
   }
   return value.split(',').map(url => url.trim()).filter(Boolean);
 }

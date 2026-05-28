@@ -1,16 +1,22 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useWalletManager } from '@tetherto/wdk-react-native-core';
+import { Fingerprint } from 'lucide-react-native';
 
-import { AppButton, ScreenContainer } from '@/components/ui';
+import { AppButton } from '@/components/AppButton';
+import { ScreenContainer } from '@/components/ScreenContainer';
 import { useSettingsStore } from '@/store/settingsStore';
+import { makeStyles } from '@/theme/makeStyles';
+import { useThemeTokens } from '@/theme/useAppTheme';
 
 type Props = {
   walletId: string;
 };
 
 export function UnlockScreen({ walletId }: Props) {
+  const styles = useStyles();
+  const theme = useThemeTokens();
   const { unlock } = useWalletManager();
   const biometricsEnabled = useSettingsStore(state => state.biometricsEnabled);
   const [loading, setLoading] = React.useState(false);
@@ -62,6 +68,11 @@ export function UnlockScreen({ walletId }: Props) {
 
   return (
     <ScreenContainer title="Unlock wallet">
+      <View style={styles.iconWrap}>
+        <View style={styles.iconCircle}>
+          <Fingerprint size={48} color={theme.colors.primary} />
+        </View>
+      </View>
       <Text style={styles.subtitle}>
         {biometricsEnabled
           ? 'Use biometrics to unlock your wallet and access your funds.'
@@ -77,13 +88,30 @@ export function UnlockScreen({ walletId }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(theme => ({
+  iconWrap: {
+    alignItems: 'center',
+    marginVertical: theme.spacing.xl,
+  },
+  iconCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: theme.colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
   subtitle: {
-    color: '#9ca3af',
-    marginBottom: 20,
+    color: theme.colors.textSecondary,
+    fontSize: theme.typography.fontSize.base,
+    textAlign: 'center',
+    marginBottom: theme.spacing.md,
   },
   error: {
-    color: '#fca5a5',
-    marginBottom: 12,
+    color: theme.colors.error,
+    textAlign: 'center',
+    marginBottom: theme.spacing.base,
   },
-});
+}));

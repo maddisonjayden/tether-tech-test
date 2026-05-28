@@ -5,7 +5,11 @@ export function shortenAddress(address: string, chars = 4): string {
   return `${address.slice(0, chars + 2)}...${address.slice(-chars)}`;
 }
 
-export function formatTokenAmount(raw: string | null | undefined, decimals: number): string {
+export function formatTokenAmount(
+  raw: string | null | undefined,
+  decimals: number,
+  maxFractionDigits?: number,
+): string {
   if (!raw) {
     return '0';
   }
@@ -14,7 +18,13 @@ export function formatTokenAmount(raw: string | null | undefined, decimals: numb
   const divisor = 10n ** BigInt(decimals);
   const whole = value / divisor;
   const fraction = value % divisor;
-  const fractionStr = fraction.toString().padStart(decimals, '0').replace(/0+$/, '');
+  let fractionStr = fraction.toString().padStart(decimals, '0');
+
+  if (typeof maxFractionDigits === 'number' && maxFractionDigits >= 0) {
+    fractionStr = fractionStr.slice(0, maxFractionDigits);
+  }
+
+  fractionStr = fractionStr.replace(/0+$/, '');
 
   return fractionStr ? `${whole}.${fractionStr}` : whole.toString();
 }

@@ -1,5 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+
+import { makeStyles } from '@/theme/makeStyles';
 
 type Props = {
   label: string;
@@ -8,31 +10,32 @@ type Props = {
 };
 
 export function BalanceCard({ label, value, loading }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{loading ? '...' : value}</Text>
+      <Text style={styles.value}>{loading ? '…' : value}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(theme => ({
   card: {
-    backgroundColor: '#111827',
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 12,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.base,
     borderWidth: 1,
-    borderColor: '#1f2937',
+    borderColor: theme.colors.border,
   },
   label: {
-    color: '#9ca3af',
-    fontSize: 14,
-    marginBottom: 8,
+    color: theme.colors.textSecondary,
+    fontSize: theme.typography.fontSize.sm,
+    marginBottom: theme.spacing.sm,
   },
   value: {
-    color: '#fff',
-    fontSize: 28,
-    fontWeight: '700',
+    color: theme.colors.text,
+    fontSize: theme.typography.fontSize.xxl,
+    fontWeight: theme.typography.fontWeight.bold,
   },
-});
+}));

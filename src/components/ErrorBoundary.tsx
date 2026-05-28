@@ -1,5 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+
+import { makeStyles } from '@/theme/makeStyles';
 
 type Props = {
   children: React.ReactNode;
@@ -8,6 +10,16 @@ type Props = {
 type State = {
   error: Error | null;
 };
+
+function ErrorView({ message }: { message: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Something went wrong</Text>
+      <Text style={styles.message}>{message}</Text>
+    </View>
+  );
+}
 
 export class ErrorBoundary extends React.Component<Props, State> {
   state: State = { error: null };
@@ -18,34 +30,29 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   render() {
     if (this.state.error) {
-      return (
-        <View style={styles.container}>
-          <Text style={styles.title}>Something went wrong</Text>
-          <Text style={styles.message}>{this.state.error.message}</Text>
-        </View>
-      );
+      return <ErrorView message={this.state.error.message} />;
     }
 
     return this.props.children;
   }
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(theme => ({
   container: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#0b1220',
+    padding: theme.spacing.lg,
+    backgroundColor: theme.colors.background,
   },
   title: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 8,
+    color: theme.colors.text,
+    fontSize: theme.typography.fontSize.xl,
+    fontWeight: theme.typography.fontWeight.bold,
+    marginBottom: theme.spacing.sm,
   },
   message: {
-    color: '#9ca3af',
+    color: theme.colors.textSecondary,
     textAlign: 'center',
   },
-});
+}));

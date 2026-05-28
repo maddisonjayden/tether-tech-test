@@ -1,16 +1,15 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import { CloudOff } from 'lucide-react-native';
+
+import { makeStyles } from '@/theme/makeStyles';
+import { useThemeTokens } from '@/theme/useAppTheme';
 
 export function OfflineBanner() {
-  const [online, setOnline] = React.useState(true);
-
-  React.useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener(state => {
-      setOnline(Boolean(state.isConnected && state.isInternetReachable !== false));
-    });
-    return unsubscribe;
-  }, []);
+  const styles = useStyles();
+  const theme = useThemeTokens();
+  const online = useOnlineStatus();
 
   if (online) {
     return null;
@@ -18,7 +17,10 @@ export function OfflineBanner() {
 
   return (
     <View style={styles.banner}>
-      <Text style={styles.text}>You are offline. Balances may be stale and sending is disabled.</Text>
+      <CloudOff size={16} color={theme.colors.onPrimary} />
+      <Text style={styles.text}>
+        You are offline. Balances may be stale and sending is disabled.
+      </Text>
     </View>
   );
 }
@@ -36,15 +38,20 @@ export function useOnlineStatus() {
   return online;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(theme => ({
   banner: {
-    backgroundColor: '#7f1d1d',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.error,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.borderRadius.md,
+    marginBottom: theme.spacing.base,
   },
   text: {
-    color: '#fff',
-    fontSize: 13,
-    textAlign: 'center',
+    color: theme.colors.onPrimary,
+    fontSize: theme.typography.fontSize.sm,
+    flex: 1,
   },
-});
+}));

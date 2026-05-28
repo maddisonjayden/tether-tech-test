@@ -1,29 +1,58 @@
 import React from 'react';
-import { Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useAccount } from '@tetherto/wdk-react-native-core';
+import { TransactionItem, type Transaction } from '@tetherto/wdk-uikit-react-native';
+import { Clock } from 'lucide-react-native';
 
-import { ScreenContainer } from '@/components/ui';
+import { ScreenContainer } from '@/components/ScreenContainer';
 import { appConfig } from '@/config/env';
 import { useTransactions } from '@/queries/useTransactions';
 import type { IndexerTransfer } from '@/schemas/forms';
 import { buildExplorerTxUrl, formatTokenAmount, shortenAddress } from '@/services/format';
 import { usePendingTxStore } from '@/store/pendingTxStore';
+import { makeStyles } from '@/theme/makeStyles';
+import { useThemeTokens } from '@/theme/useAppTheme';
 
-type ActivityItem =
-  | (IndexerTransfer & { kind: 'indexed'; id: string })
-  | {
-      kind: 'pending';
-      id: string;
-      hash: string;
-      to: string;
-      amount: string;
-      symbol: string;
-      status: 'pending' | 'confirmed' | 'failed';
-      createdAt: number;
-    };
+type IndexedItem = {
+  kind: 'indexed';
+  id: string;
+  hash: string;
+  raw: IndexerTransfer;
+  transaction: Transaction;
+};
+
+type PendingItem = {
+  kind: 'pending';
+  id: string;
+  hash: string;
+  to: string;
+  amount: string;
+  symbol: string;
+  status: 'pending' | 'confirmed' | 'failed';
+  createdAt: number;
+};
+
+type ActivityItem = IndexedItem | PendingItem;
+
+function toTransaction(transfer: IndexerTransfer, index: number): Transaction {
+  const tokenSymbol = transfer.token?.toUpperCase() ?? 'USDT';
+  const amount = formatTokenAmount(transfer.amount, 6);
+  const incoming = transfer.direction === 'in';
+  return {
+    id: `${transfer.hash}-${index}`,
+    token: tokenSymbol,
+    amount: `${amount} ${tokenSymbol}`,
+    fiatAmount: '',
+    fiatCurrency: '',
+    network: 'Sepolia',
+    type: incoming ? 'received' : 'sent',
+  };
+}
 
 export function ActivityScreen() {
+  const styles = useStyles();
+  const theme = useThemeTokens();
   const { address } = useAccount({
     network: appConfig.networkKey,
     accountIndex: appConfig.accountIndex,
@@ -32,9 +61,9 @@ export function ActivityScreen() {
   const query = useTransactions(address);
 
   const items = React.useMemo<ActivityItem[]>(() => {
-    const pendingItems: ActivityItem[] = pendingTxs.map(tx => ({
+    const pendingItems: PendingItem[] = pendingTxs.map(tx => ({
       kind: 'pending',
-      id: tx.hash,
+      id: `pending-${tx.hash}`,
       hash: tx.hash,
       to: tx.to,
       amount: tx.amount,
@@ -43,12 +72,14 @@ export function ActivityScreen() {
       createdAt: tx.createdAt,
     }));
 
-    const indexedItems: ActivityItem[] =
-      query.data?.pages.flatMap(page =>
+    const indexedItems: IndexedItem[] =
+      query.data?.pages.flatMap((page, pageIndex) =>
         page.map((tx, index) => ({
-          ...tx,
           kind: 'indexed' as const,
-          id: `${tx.hash}-${index}`,
+          id: `${tx.hash}-${pageIndex}-${index}`,
+          hash: tx.hash,
+          raw: tx,
+          transaction: toTransaction(tx, pageIndex * 100 + index),
         })),
       ) ?? [];
 
@@ -59,51 +90,50 @@ export function ActivityScreen() {
     <ScreenContainer title="Activity">
       <FlashList
         data={items}
+        keyExtractor={item => item.id}
         refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => query.refetch()} />
+          <RefreshControl
+            tintColor={theme.colors.primary}
+            refreshing={query.isRefetching}
+            onRefresh={() => query.refetch()}
+          />
         }
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            {query.isLoading ? 'Loading transactions...' : 'No transactions yet'}
-          </Text>
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>
+              {query.isLoading ? 'Loading transactions…' : 'No transactions yet'}
+            </Text>
+          </View>
         }
         renderItem={({ item }) => {
           if (item.kind === 'pending') {
             return (
-              <View style={styles.row}>
-                <Text style={styles.direction}>Pending send</Text>
-                <Text style={styles.amount}>
-                  -{item.amount} {item.symbol}
-                </Text>
-                <Text style={styles.meta}>To {shortenAddress(item.to)}</Text>
-                <Pressable
-                  onPress={() =>
-                    Linking.openURL(buildExplorerTxUrl(appConfig.explorerUrl, item.hash))
-                  }>
-                  <Text style={styles.link}>{shortenAddress(item.hash, 8)}</Text>
-                </Pressable>
-              </View>
-            );
-          }
-
-          const incoming = item.direction === 'in';
-          return (
-            <View style={styles.row}>
-              <Text style={styles.direction}>{incoming ? 'Received' : 'Sent'}</Text>
-              <Text style={styles.amount}>
-                {incoming ? '+' : '-'}
-                {formatTokenAmount(item.amount, 6)} {item.token?.toUpperCase() ?? 'USDT'}
-              </Text>
-              <Text style={styles.meta}>
-                {incoming ? 'From' : 'To'} {shortenAddress(incoming ? item.from : item.to)}
-              </Text>
               <Pressable
                 onPress={() =>
                   Linking.openURL(buildExplorerTxUrl(appConfig.explorerUrl, item.hash))
-                }>
-                <Text style={styles.link}>{shortenAddress(item.hash, 8)}</Text>
+                }
+                style={({ pressed }) => [styles.pendingTile, pressed && styles.pressed]}>
+                <View style={styles.pendingHeader}>
+                  <Clock size={14} color={theme.colors.warning} />
+                  <Text style={styles.pendingStatus}>{item.status}</Text>
+                </View>
+                <Text style={styles.pendingAmount}>
+                  -{item.amount} {item.symbol}
+                </Text>
+                <Text style={styles.pendingMeta}>
+                  To {shortenAddress(item.to)} · {shortenAddress(item.hash, 6)}
+                </Text>
               </Pressable>
-            </View>
+            );
+          }
+
+          return (
+            <TransactionItem
+              transaction={item.transaction}
+              onPress={() =>
+                Linking.openURL(buildExplorerTxUrl(appConfig.explorerUrl, item.hash))
+              }
+            />
           );
         }}
       />
@@ -111,38 +141,44 @@ export function ActivityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(theme => ({
   empty: {
-    color: '#9ca3af',
-    textAlign: 'center',
-    marginTop: 40,
+    alignItems: 'center',
+    marginTop: theme.spacing.xxl,
   },
-  row: {
-    backgroundColor: '#111827',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
+  emptyText: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.typography.fontSize.base,
+  },
+  pendingTile: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
     borderWidth: 1,
-    borderColor: '#1f2937',
+    borderColor: theme.colors.warning,
   },
-  direction: {
-    color: '#9ca3af',
-    fontSize: 12,
-    marginBottom: 4,
+  pressed: { opacity: 0.85 },
+  pendingHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.xs,
   },
-  amount: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 4,
+  pendingStatus: {
+    color: theme.colors.warning,
+    fontSize: theme.typography.fontSize.xs,
+    fontWeight: theme.typography.fontWeight.semiBold,
+    textTransform: 'uppercase',
   },
-  meta: {
-    color: '#d1d5db',
-    fontSize: 13,
-    marginBottom: 6,
+  pendingAmount: {
+    color: theme.colors.text,
+    fontSize: theme.typography.fontSize.md,
+    fontWeight: theme.typography.fontWeight.semiBold,
   },
-  link: {
-    color: '#34d399',
-    fontSize: 13,
+  pendingMeta: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.typography.fontSize.sm,
+    marginTop: 2,
   },
-});
+}));

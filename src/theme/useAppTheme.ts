@@ -1,18 +1,10 @@
-import React from 'react';
-import { darkTheme, lightTheme } from '@tetherto/wdk-uikit-react-native';
+import { useTheme } from '@tetherto/wdk-uikit-react-native';
+import type { Theme } from '@tetherto/wdk-uikit-react-native';
 
-import { useSettingsStore } from '@/store/settingsStore';
+export { useTheme } from '@tetherto/wdk-uikit-react-native';
+export type { Theme } from '@tetherto/wdk-uikit-react-native';
 
-export function useAppTheme() {
-  const themeMode = useSettingsStore(state => state.themeMode);
-
-  return React.useMemo(() => {
-    if (themeMode === 'dark') {
-      return darkTheme;
-    }
-    if (themeMode === 'light') {
-      return lightTheme;
-    }
-    return lightTheme;
-  }, [themeMode]);
+export function useThemeTokens(): Theme {
+  const { theme } = useTheme();
+  return theme;
 }

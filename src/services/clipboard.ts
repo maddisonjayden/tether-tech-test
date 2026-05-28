@@ -22,3 +22,7 @@ export async function copyWithTimeout(
     }, timeoutMs),
   );
 }
+
+export async function readFromClipboard(): Promise<string> {
+  return Clipboard.getString();
+}

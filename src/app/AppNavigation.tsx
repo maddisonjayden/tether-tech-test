@@ -1,9 +1,10 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
-import { AppState } from 'react-native';
+import { NavigationContainer, DefaultTheme, type Theme as NavTheme } from '@react-navigation/native';
+import { AppState, StatusBar } from 'react-native';
 import { useWalletManager, useWdkApp } from '@tetherto/wdk-react-native-core';
+import { Home as HomeIcon, ListChecks, Settings as SettingsIcon } from 'lucide-react-native';
 
 import type { MainTabParamList, RootStackParamList } from '@/app/navigation';
 import { ActivityScreen } from '@/screens/ActivityScreen';
@@ -18,28 +19,52 @@ import { CreateWalletScreen } from '@/screens/onboarding/CreateWalletScreen';
 import { ImportWalletScreen } from '@/screens/onboarding/ImportWalletScreen';
 import { WelcomeScreen } from '@/screens/onboarding/WelcomeScreen';
 import { useSettingsStore } from '@/store/settingsStore';
+import { useThemeTokens } from '@/theme/useAppTheme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
 
-const navTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: '#0b1220',
-    card: '#111827',
-    text: '#ffffff',
-    border: '#1f2937',
-    primary: '#009393',
-  },
-};
-
 function MainTabs() {
+  const theme = useThemeTokens();
   return (
-    <Tabs.Navigator screenOptions={{ headerShown: false }}>
-      <Tabs.Screen name="HomeTab" component={HomeScreen} options={{ title: 'Home' }} />
-      <Tabs.Screen name="ActivityTab" component={ActivityScreen} options={{ title: 'Activity' }} />
-      <Tabs.Screen name="SettingsTab" component={SettingsScreen} options={{ title: 'Settings' }} />
+    <Tabs.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: theme.colors.primary,
+        tabBarInactiveTintColor: theme.colors.textSecondary,
+        tabBarStyle: {
+          backgroundColor: theme.colors.surface,
+          borderTopColor: theme.colors.border,
+        },
+        tabBarLabelStyle: {
+          fontSize: theme.typography.fontSize.xs,
+          fontWeight: theme.typography.fontWeight.medium,
+        },
+      }}>
+      <Tabs.Screen
+        name="HomeTab"
+        component={HomeScreen}
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ color, size }) => <HomeIcon color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="ActivityTab"
+        component={ActivityScreen}
+        options={{
+          title: 'Activity',
+          tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="SettingsTab"
+        component={SettingsScreen}
+        options={{
+          title: 'Settings',
+          tabBarIcon: ({ color, size }) => <SettingsIcon color={color} size={size} />,
+        }}
+      />
     </Tabs.Navigator>
   );
 }
@@ -139,9 +164,35 @@ function RootNavigator() {
 }
 
 export function AppNavigation() {
+  const theme = useThemeTokens();
+  const isDark = theme.mode === 'dark';
+
+  const navTheme: NavTheme = React.useMemo(
+    () => ({
+      ...DefaultTheme,
+      dark: isDark,
+      colors: {
+        ...DefaultTheme.colors,
+        background: theme.colors.background,
+        card: theme.colors.surface,
+        text: theme.colors.text,
+        border: theme.colors.border,
+        primary: theme.colors.primary,
+        notification: theme.colors.primary,
+      },
+    }),
+    [isDark, theme.colors],
+  );
+
   return (
-    <NavigationContainer theme={navTheme}>
-      <RootNavigator />
-    </NavigationContainer>
+    <>
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.colors.background}
+      />
+      <NavigationContainer theme={navTheme}>
+        <RootNavigator />
+      </NavigationContainer>
+    </>
   );
 }

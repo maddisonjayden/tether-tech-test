@@ -1,34 +1,32 @@
 import React from 'react';
-import {
-  Alert,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { useAccount } from '@tetherto/wdk-react-native-core';
+import { Alert, Linking, ScrollView, Text, View } from 'react-native';
+import { useAccount, useBalance } from '@tetherto/wdk-react-native-core';
+import { AmountInput, CryptoAddressInput } from '@tetherto/wdk-uikit-react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { OfflineBanner, useOnlineStatus } from '@/components/OfflineBanner';
-import { AppButton, ScreenContainer } from '@/components/ui';
+import { AppButton } from '@/components/AppButton';
+import { ScreenContainer } from '@/components/ScreenContainer';
 import { appConfig } from '@/config/env';
 import type { RootStackParamList } from '@/app/navigation';
 import { sendFormSchema } from '@/schemas/forms';
-import { buildExplorerTxUrl, parseTokenAmount } from '@/services/format';
+import { readFromClipboard } from '@/services/clipboard';
+import { buildExplorerTxUrl, formatTokenAmount, parseTokenAmount } from '@/services/format';
 import { usdtAsset } from '@/wdk/assets';
 import { usePendingTxStore } from '@/store/pendingTxStore';
+import { makeStyles } from '@/theme/makeStyles';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Send'>;
 
 export function SendScreen({ navigation, route }: Props) {
+  const styles = useStyles();
   const online = useOnlineStatus();
   const prefilledTo = route.params?.to ?? '';
   const { address, estimateFee, send } = useAccount({
     network: appConfig.networkKey,
     accountIndex: appConfig.accountIndex,
   });
+  const usdtBalance = useBalance(appConfig.accountIndex, usdtAsset);
   const addPendingTx = usePendingTxStore(state => state.addPendingTx);
 
   const [to, setTo] = React.useState(prefilledTo);
@@ -36,12 +34,19 @@ export function SendScreen({ navigation, route }: Props) {
   const [fee, setFee] = React.useState<string | null>(null);
   const [loadingFee, setLoadingFee] = React.useState(false);
   const [sending, setSending] = React.useState(false);
+  const [addressError, setAddressError] = React.useState<string | undefined>();
+  const [amountError, setAmountError] = React.useState<string | undefined>();
 
   React.useEffect(() => {
     if (prefilledTo) {
       setTo(prefilledTo);
     }
   }, [prefilledTo]);
+
+  const formattedBalance = React.useMemo(
+    () => formatTokenAmount(usdtBalance.data?.balance ?? null, 6),
+    [usdtBalance.data?.balance],
+  );
 
   const txParams = React.useMemo(
     () => ({
@@ -52,9 +57,36 @@ export function SendScreen({ navigation, route }: Props) {
     [amount, to],
   );
 
+  const validate = () => {
+    setAddressError(undefined);
+    setAmountError(undefined);
+    const result = sendFormSchema.safeParse({ to, amount });
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        if (issue.path[0] === 'to') {
+          setAddressError(issue.message);
+        }
+        if (issue.path[0] === 'amount') {
+          setAmountError(issue.message);
+        }
+      }
+      return false;
+    }
+    return true;
+  };
+
+  const handlePaste = async () => {
+    const value = (await readFromClipboard()).trim();
+    if (value) {
+      setTo(value);
+    }
+  };
+
   const handleEstimate = async () => {
+    if (!validate()) {
+      return;
+    }
     try {
-      sendFormSchema.parse({ to, amount });
       setLoadingFee(true);
       const result = await estimateFee(txParams);
       if (!result.success) {
@@ -69,8 +101,10 @@ export function SendScreen({ navigation, route }: Props) {
   };
 
   const handleSend = async () => {
+    if (!validate()) {
+      return;
+    }
     try {
-      sendFormSchema.parse({ to, amount });
       setSending(true);
       const result = await send(txParams);
       if (!result.success || !result.hash) {
@@ -108,42 +142,53 @@ export function SendScreen({ navigation, route }: Props) {
 
   return (
     <ScreenContainer title="Send USDT">
-      <OfflineBanner />
-      <ScrollView>
-        <AppButton title="Scan QR code" variant="secondary" onPress={() => navigation.navigate('ScanQr')} />
-        <Text style={styles.label}>Recipient</Text>
-        <TextInput
-          style={styles.input}
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <OfflineBanner />
+
+        <CryptoAddressInput
+          label="Recipient address"
           value={to}
-          onChangeText={setTo}
+          onChangeText={value => {
+            setTo(value);
+            if (addressError) setAddressError(undefined);
+          }}
           placeholder="0x..."
-          placeholderTextColor="#6b7280"
-          autoCapitalize="none"
-          autoCorrect={false}
+          error={addressError}
+          onPaste={handlePaste}
+          onQRScan={() => navigation.navigate('ScanQr')}
         />
-        <Text style={styles.label}>Amount</Text>
-        <TextInput
-          style={styles.input}
+
+        <AmountInput
+          label="Amount"
           value={amount}
-          onChangeText={setAmount}
-          placeholder="0.00"
-          placeholderTextColor="#6b7280"
-          keyboardType="decimal-pad"
+          onChangeText={value => {
+            setAmount(value);
+            if (amountError) setAmountError(undefined);
+          }}
+          tokenSymbol="USDT"
+          tokenBalance={formattedBalance}
+          tokenBalanceUSD=""
+          inputMode="token"
+          onToggleInputMode={() => {}}
+          onUseMax={() => setAmount(formattedBalance)}
+          error={amountError}
         />
-        <AppButton
-          title={loadingFee ? 'Estimating fee...' : 'Estimate fee'}
-          variant="secondary"
-          disabled={!online || loadingFee}
-          onPress={handleEstimate}
-        />
+
         {fee ? (
           <View style={styles.feeBox}>
             <Text style={styles.feeLabel}>Estimated fee</Text>
             <Text style={styles.feeValue}>{fee} wei</Text>
           </View>
         ) : null}
+
         <AppButton
-          title={sending ? 'Sending...' : 'Confirm and send'}
+          title={loadingFee ? 'Estimating fee…' : 'Estimate fee'}
+          variant="secondary"
+          disabled={!online || loadingFee}
+          onPress={handleEstimate}
+        />
+        <AppButton
+          title={sending ? 'Sending…' : 'Confirm and send'}
           disabled={!online || sending || !fee}
           onPress={handleSend}
         />
@@ -152,33 +197,23 @@ export function SendScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  label: {
-    color: '#d1d5db',
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: '#111827',
-    borderRadius: 12,
-    color: '#fff',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#374151',
-  },
+const useStyles = makeStyles(theme => ({
   feeBox: {
-    backgroundColor: '#111827',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.base,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   feeLabel: {
-    color: '#9ca3af',
+    color: theme.colors.textSecondary,
+    fontSize: theme.typography.fontSize.sm,
     marginBottom: 4,
   },
   feeValue: {
-    color: '#fff',
-    fontWeight: '600',
+    color: theme.colors.text,
+    fontSize: theme.typography.fontSize.md,
+    fontWeight: theme.typography.fontWeight.semiBold,
   },
-});
+}));

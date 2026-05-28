@@ -1,8 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { useWalletManager } from '@tetherto/wdk-react-native-core';
 
-import { AppButton, ScreenContainer } from '@/components/ui';
+import { AppButton } from '@/components/AppButton';
+import { ScreenContainer } from '@/components/ScreenContainer';
+import { makeStyles } from '@/theme/makeStyles';
 
 type Props = {
   onCreate: () => void;
@@ -10,6 +12,7 @@ type Props = {
 };
 
 export function WelcomeScreen({ onCreate, onImport }: Props) {
+  const styles = useStyles();
   const { wallets } = useWalletManager();
 
   return (
@@ -26,15 +29,16 @@ export function WelcomeScreen({ onCreate, onImport }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(theme => ({
   subtitle: {
-    color: '#9ca3af',
-    fontSize: 15,
+    color: theme.colors.textSecondary,
+    fontSize: theme.typography.fontSize.md,
     lineHeight: 22,
-    marginBottom: 24,
+    marginBottom: theme.spacing.lg,
   },
   note: {
-    color: '#6ee7b7',
-    marginBottom: 16,
+    color: theme.colors.success,
+    fontSize: theme.typography.fontSize.sm,
+    marginBottom: theme.spacing.md,
   },
-});
+}));
