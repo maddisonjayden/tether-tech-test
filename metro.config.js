@@ -21,6 +21,8 @@ const tethertoDistEntry = {
   ),
 };
 
+const bareKitRoot = path.resolve(projectRoot, 'node_modules/react-native-bare-kit');
+
 config.watchFolders = [
   ...(config.watchFolders ?? []),
   path.resolve(projectRoot, '.wdk'),
@@ -41,6 +43,11 @@ config.resolver = {
     const distEntry = tethertoDistEntry[moduleName];
     if (distEntry) {
       return { type: 'sourceFile', filePath: distEntry };
+    }
+
+    if (moduleName === 'react-native-bare-kit' || moduleName.startsWith('react-native-bare-kit/')) {
+      const subpath = moduleName.slice('react-native-bare-kit'.length);
+      return context.resolveRequest(context, path.join(bareKitRoot, subpath), platform);
     }
 
     if (tethertoPackages.some(pkg => moduleName === pkg || moduleName.startsWith(`${pkg}/`))) {

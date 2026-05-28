@@ -1,35 +1,57 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Camera, CameraType } from 'react-native-camera-kit';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { AppButton } from '@/components/AppButton';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import type { RootStackParamList } from '@/app/navigation';
 import { makeStyles } from '@/theme/makeStyles';
-import { useThemeTokens } from '@/theme/useAppTheme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ScanQr'>;
 
 export function ScanQrScreen({ navigation }: Props) {
   const styles = useStyles();
-  const theme = useThemeTokens();
+  const [permission, requestPermission] = useCameraPermissions();
+  const handledRef = React.useRef(false);
+
+  if (!permission) {
+    return (
+      <ScreenContainer title="Scan QR">
+        <Text style={styles.help}>Checking camera permissions…</Text>
+      </ScreenContainer>
+    );
+  }
+
+  if (!permission.granted) {
+    return (
+      <ScreenContainer title="Scan QR">
+        <Text style={styles.help}>
+          Camera access is needed to scan a wallet address QR code.
+        </Text>
+        <AppButton title="Grant camera access" onPress={requestPermission} />
+        <AppButton title="Back" variant="secondary" onPress={() => navigation.goBack()} />
+      </ScreenContainer>
+    );
+  }
+
   return (
     <ScreenContainer title="Scan QR">
       <Text style={styles.help}>Point the camera at a wallet address QR code.</Text>
       <View style={styles.cameraWrap}>
-        <Camera
+        <CameraView
           style={styles.camera}
-          cameraType={CameraType.Back}
-          scanBarcode
-          onReadCode={event => {
-            const value = event.nativeEvent.codeStringValue;
-            if (value?.startsWith('0x') && value.length === 42) {
-              navigation.navigate('Send', { to: value });
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={({ data }) => {
+            if (handledRef.current) {
+              return;
+            }
+            if (data?.startsWith('0x') && data.length === 42) {
+              handledRef.current = true;
+              navigation.navigate('Send', { to: data });
             }
           }}
-          showFrame
-          laserColor={theme.colors.primary}
-          frameColor={theme.colors.primary}
         />
       </View>
     </ScreenContainer>
